@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>设计感文字卡片生成器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      background: #eaeaea;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 20px 16px 40px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .preview-wrapper {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    #preview {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      max-width: 375px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 40px 30px;
+      word-break: break-word;
+      white-space: pre-wrap;
+      transition: background 0.4s, color 0.4s, font-family 0.4s, text-align 0.4s;
+      font-size: 22px;
+      line-height: 1.7;
+      letter-spacing: 0.04em;
+    }
+
+    .text-content {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+    }
+
+    .watermark {
+      position: absolute;
+      bottom: 16px;
+      left: 0; right: 0;
+      text-align: center;
+      font-size: 11px;
+      color: rgba(0,0,0,0.25);
+      letter-spacing: 0.12em;
+      z-index: 2;
+    }
+
+    /* ---- 模板1：极简网格 (极简白升级) ---- */
+    .theme-minimal {
+      background: #f9f9f9;
+      color: #1a1a1a;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      text-align: center;
+      background-image:
+        linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px);
+      background-size: 30px 30px;
+      background-position: center center;
+    }
+    .theme-minimal .text-content {
+      border-top: 1px solid #ccc;
+      border-bottom: 1px solid #ccc;
+      padding: 24px 8px;
+      margin: 0 auto;
+      width: 85%;
+    }
+    .theme-minimal .deco-dot {
+      position: absolute;
+      width: 6px; height: 6px;
+      background: #aaa;
+      border-radius: 50%;
+      display: block;
+    }
+    .theme-minimal .deco-dot.top-left { top: 28px; left: 28px; }
+    .theme-minimal .deco-dot.top-right { top: 28px; right: 28px; }
+    .theme-minimal .deco-dot.bottom-left { bottom: 50px; left: 28px; }
+    .theme-minimal .deco-dot.bottom-right { bottom: 50px; right: 28px; }
+
+    /* ---- 模板2：暗夜霓虹 (深夜黑升级) ---- */
+    .theme-neon {
+      background: #0a0a0a;
+      color: #e0e0e0;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      text-align: left;
+      padding-left: 50px;
+      background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .theme-neon .text-content {
+      border-left: 3px solid #ff5e7e;
+      padding-left: 20px;
+      text-shadow: 0 0 8px rgba(255,94,126,0.6);
+    }
+    .theme-neon .watermark {
+      color: rgba(255,255,255,0.35);
+      text-align: left;
+      left: 50px; right: auto;
+    }
+    .theme-neon .deco-glow {
+      position: absolute;
+      top: 30px; right: 20px;
+      width: 60px; height: 60px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,94,126,0.5) 0%, transparent 70%);
+      display: block;
+    }
+
+    /* ---- 模板3：复古信笺 (复古纸升级) ---- */
+    .theme-vintage {
+      background: #f3ecd8;
+      color: #3e3232;
+      font-family: 'Noto Serif SC', Georgia, serif;
+      text-align: left;
+      background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 24px, rgba(160,130,90,0.2) 24px, rgba(160,130,90,0.2) 25px);
+      padding: 40px 35px;
+    }
+    .theme-vintage .text-content {
+      position: relative;
+    }
+    .theme-vintage .text-content::before {
+      content: "“";
+      font-size: 80px;
+      color: rgba(160,130,90,0.25);
+      position: absolute;
+      top: -30px;
+      left: -15px;
+      line-height: 1;
+      font-family: Georgia, serif;
+    }
+    .theme-vintage .deco-seal {
+      position: absolute;
+      bottom: 40px;
+      right: 25px;
+      width: 70px; height: 70px;
+      border: 2px solid #c0392b;
+      border-radius: 50%;
+      color: #c0392b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      transform: rotate(15deg);
+      font-family: 'ZCOOL KuaiLe', cursive;
+      opacity: 0.7;
+      letter-spacing: 0.1em;
+      text-align: center;
+      line-height: 1.2;
+      z-index: 1;
+    }
+    .theme-vintage .watermark {
+      text-align: left;
+      left: 35px; right: auto;
+    }
+
+    /* ---- 模板4：孟菲斯波普 (荧光渐变升级) ---- */
+    .theme-memphis {
+      background: #feda73;
+      background-image:
+        radial-gradient(circle at 20% 80%, #ff7eb3 8%, transparent 8%),
+        radial-gradient(circle at 80% 20%, #8a84e2 12%, transparent 12%),
+        radial-gradient(circle at 50% 50%, #ffffff 3%, transparent 3%);
+      color: #1a1a1a;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      text-align: center;
+      font-weight: 700;
+    }
+    .theme-memphis .text-content {
+      background: rgba(255,255,255,0.85);
+      backdrop-filter: blur(4px);
+      border-radius: 16px;
+      padding: 24px 16px;
+      margin: 0 8px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    }
+    .theme-memphis .deco-shapes {
+      position: absolute;
+      top:0; left:0; width:100%; height:100%;
+      z-index: 0;
+    }
+    .theme-memphis .shape {
+      position: absolute;
+      display: block;
+    }
+    .shape.square {
+      width: 32px; height: 32px;
+      background: #ff5e7e;
+      transform: rotate(25deg);
+      top: 30px; right: 25px;
+      border-radius: 4px;
+    }
+    .shape.circle {
+      width: 20px; height: 20px;
+      background: #8a84e2;
+      border-radius: 50%;
+      bottom: 70px; left: 20px;
+    }
+    .shape.triangle {
+      width: 0; height: 0;
+      border-left: 20px solid transparent;
+      border-right: 20px solid transparent;
+      border-bottom: 35px solid #3e3232;
+      top: 60px; left: 30px;
+      transform: rotate(15deg);
+    }
+    .theme-memphis .watermark {
+      color: rgba(0,0,0,0.4);
+    }
+
+    /* 输入区 */
+    textarea {
+      width: 100%; max-width: 375px; height: 90px;
+      padding: 14px 16px; font-size: 16px;
+      border: 1px solid #ddd; border-radius: 16px;
+      resize: none; outline: none; background: #fff;
+      font-family: inherit; transition: 0.2s;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    textarea:focus {
+      border-color: #8a84e2;
+      box-shadow: 0 0 0 3px rgba(138,132,226,0.1);
+    }
+
+    /* 主题按钮 */
+    .theme-selector {
+      display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+    }
+    .theme-btn {
+      width: 48px; height: 48px; border-radius: 14px;
+      border: 2px solid transparent; cursor: pointer;
+      transition: 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      background-size: cover; background-position: center;
+    }
+    .theme-btn.active {
+      border-color: #1a1a1a;
+      transform: scale(1.1);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+    }
+    .btn-minimal { background: #f9f9f9; border: 1px solid #ccc; }
+    .btn-neon { background: #0a0a0a; }
+    .btn-vintage { background: #f3ecd8; border: 1px solid #b89b7b; }
+    .btn-memphis { background: #feda73; }
+
+    .save-btn {
+      width: 100%; max-width: 375px; padding: 16px;
+      border: none; border-radius: 16px;
+      background: #1a1a1a; color: #fff; font-size: 18px;
+      font-weight: 600; letter-spacing: 0.06em;
+      cursor: pointer; transition: 0.2s;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+    }
+    .save-btn:active { transform: scale(0.97); background: #333; }
+    .save-btn.loading { background: #555; pointer-events: none; }
+
+    .footer-note { font-size: 12px; color: #aaa; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="preview-wrapper">
+      <div id="preview" class="theme-minimal">
+        <!-- 装饰元素，根据主题显示或隐藏 -->
+        <div class="deco-dot top-left"></div>
+        <div class="deco-dot top-right"></div>
+        <div class="deco-dot bottom-left"></div>
+        <div class="deco-dot bottom-right"></div>
+        <div class="deco-glow" style="display:none;"></div>
+        <div class="deco-seal" style="display:none;">幸<br>会</div>
+        <div class="deco-shapes" style="display:none;">
+          <div class="shape square"></div>
+          <div class="shape circle"></div>
+          <div class="shape triangle"></div>
+        </div>
+
+        <span class="text-content" id="cardText">此刻，你在想什么...</span>
+        <div class="watermark">由 卡片生成器 制作</div>
+      </div>
+    </div>
+
+    <textarea id="textInput" placeholder="此刻，你在想什么..." maxlength="200"></textarea>
+
+    <div class="theme-selector">
+      <div class="theme-btn btn-minimal active" data-theme="theme-minimal"></div>
+      <div class="theme-btn btn-neon" data-theme="theme-neon"></div>
+      <div class="theme-btn btn-vintage" data-theme="theme-vintage"></div>
+      <div class="theme-btn btn-memphis" data-theme="theme-memphis"></div>
+    </div>
+
+    <button class="save-btn" id="saveBtn">保存这张图片</button>
+    <div class="footer-note">点击保存，图片将包含水印</div>
+  </div>
+
+  <script>
+    (function() {
+      const preview = document.getElementById('preview');
+      const cardText = document.getElementById('cardText');
+      const textInput = document.getElementById('textInput');
+      const themeBtns = document.querySelectorAll('.theme-btn');
+      const saveBtn = document.getElementById('saveBtn');
+
+      let currentTheme = 'theme-minimal';
+
+      // 更新文字
+      textInput.addEventListener('input', function(e) {
+        const val = e.target.value.trim();
+        cardText.textContent = val || '此刻，你在想什么...';
+        cardText.style.opacity = val ? '1' : '0.5';
+      });
+      cardText.style.opacity = '0.5';
+
+      // 切换主题并管理装饰元素显示
+      themeBtns.forEach(btn => {
+        btn.addEventListener('click', function() {
+          const newTheme = this.dataset.theme;
+          preview.classList.remove(currentTheme);
+          preview.classList.add(newTheme);
+          currentTheme = newTheme;
+
+          // 重置装饰显示
+          document.querySelectorAll('.deco-dot, .deco-glow, .deco-seal, .deco-shapes').forEach(el => {
+            if (el) el.style.display = 'none';
+          });
+
+          // 根据主题显示对应装饰
+          if (newTheme === 'theme-minimal') {
+            document.querySelectorAll('.deco-dot').forEach(d => d.style.display = 'block');
+          } else if (newTheme === 'theme-neon') {
+            document.querySelector('.deco-glow').style.display = 'block';
+          } else if (newTheme === 'theme-vintage') {
+            document.querySelector('.deco-seal').style.display = 'flex';
+          } else if (newTheme === 'theme-memphis') {
+            document.querySelector('.deco-shapes').style.display = 'block';
+          }
+
+          // 按钮选中态
+          themeBtns.forEach(b => b.classList.remove('active'));
+          this.classList.add('active');
+        });
+      });
+
+      // 保存图片
+      saveBtn.addEventListener('click', async function() {
+        if (saveBtn.classList.contains('loading')) return;
+        saveBtn.classList.add('loading');
+        saveBtn.textContent = '生成中...';
+        try {
+          const canvas = await html2canvas(preview, {
+            useCORS: true,
+            scale: 2,
+            backgroundColor: null,
+            allowTaint: false,
+          });
+          const link = document.createElement('a');
+          link.download = '我的卡片.png';
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+        } catch (err) {
+          console.error(err);
+          alert('生成失败，请重试');
+        } finally {
+          saveBtn.classList.remove('loading');
+          saveBtn.textContent = '保存这张图片';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
